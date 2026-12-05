@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ممشى: نموذج التسعير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a wide workbench. Price controls stay pinned on the left; the right side answers "what does this price do?" with four tiles and four charts. */
+:root{
+  --bg:#F6F4EE; --card:#FFFFFF; --ink:#191919; --muted:#666666; --line:#E4DFD3; --grid:#EDEAE2; --soft:#F1EEE6;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --neg:#ec4647; --ref:#8A8F8C; --strip:#C9CEC9;
+  --font:"Tajawal",Tahoma,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121212; --card:#191919; --ink:#EFEFEF; --muted:#9C9C9C; --line:#2E2E2E; --grid:#262626; --soft:#222222;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --neg:#eb6263; --ref:#8C8C8C; --strip:#3A3F3C;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121212; --card:#191919; --ink:#EFEFEF; --muted:#9C9C9C; --line:#2E2E2E; --grid:#262626; --soft:#222222;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --neg:#eb6263; --ref:#8C8C8C; --strip:#3A3F3C;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--s1);outline-offset:3px}
+.num{font-variant-numeric:tabular-nums}
+.page{max-width:1500px;margin:0 auto;padding:20px;display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
+
+/* controls */
+.side{position:sticky;top:20px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 40px);overflow:auto}
+.side h1{font-size:1.25rem;font-weight:700;text-wrap:balance}
+.side .lede{color:var(--muted);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.ctl{display:flex;flex-direction:column;gap:4px}
+.ctl .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.ctl label,.ctl .lab{color:var(--muted);font-size:.95rem}
+.ctl output{font-weight:700;white-space:nowrap}
+.ctl small{color:var(--muted);font-size:.82rem;line-height:1.35}
+.src{margin:8px 0 0;padding-inline-start:18px;color:var(--muted);font-size:.86rem;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+.src a{color:var(--s1)}
+input[type=range]{width:100%;accent-color:var(--ink);height:24px;margin:0}
+[hidden]{display:none!important}
+.vwrap{display:contents}
+#mam-main .tile b{font-size:1.5rem;white-space:nowrap}
+@media (max-width:900px){#mam-main .tile b{font-size:1.15rem}}
+.seg.big button{padding:8px 6px;font-size:.95rem;font-weight:700}
+.note{color:var(--muted);font-size:.85rem;margin:0}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:999px;padding:6px 4px;font-weight:500;color:var(--muted);cursor:pointer;font-size:.86rem;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.link{align-self:flex-start;text-align:left;border:0;background:transparent;padding:0;color:var(--ink);font-weight:500;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:.92rem}
+details summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";color:var(--muted);font-weight:500}
+details[open] summary::after{content:"−"}
+details .stack{padding-top:14px}
+
+/* main */
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tile{display:flex;flex-direction:column;gap:2px}
+.tile small{color:var(--muted);font-size:.9rem}
+.tile b{font-size:1.9rem;font-weight:700;line-height:1.15}
+.tile span{color:var(--muted);font-size:.9rem}
+.charts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.chart{grid-column:span 2;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chart.wide{grid-column:1/-1}
+.chart h2{font-size:1.05rem;font-weight:700}
+.chart .sub{color:var(--muted);font-size:.9rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:block}
+.legend i.box{height:10px;width:10px;border-radius:3px}
+.plot{position:relative;width:100%;direction:ltr}
+.tip{direction:rtl;text-align:right}
+.plot svg{display:block;width:100%;overflow:visible}
+.plot text{font-family:var(--font);fill:var(--muted);font-size:12px}
+.plot .lbl{fill:var(--ink);font-weight:500}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.85rem;box-shadow:0 6px 18px -8px rgba(0,0,0,.35);min-width:150px;z-index:3;opacity:0;transition:opacity .08s}
+.tip b{display:block;margin-bottom:4px}
+.tip div{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.tip div span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.tip i{width:8px;height:8px;border-radius:50%;display:block}
+.tablev{font-size:.85rem}
+.tablev summary{font-weight:500;color:var(--muted);justify-content:flex-start;gap:6px}
+.tablev summary::after{content:""}
+.tablev table{width:100%;border-collapse:collapse;margin-top:8px}
+.tablev th,.tablev td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+.tablev th:first-child,.tablev td:first-child{text-align:right}
+.tablev th{color:var(--muted);font-weight:500}
+.foot{color:var(--muted);font-size:.85rem}
+
+@media (max-width:1180px){.chart{grid-column:span 3}.chart.last{grid-column:1/-1}}
+@media (max-width:900px){
+  .page{grid-template-columns:minmax(0,1fr);padding:14px}
+  .side{position:static;max-height:none}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chart{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="side">
+    <div>
+      <h1>ممشى: نموذج التسعير</h1>
+    </div>
+    <div class="seg big" role="group" id="view" aria-label="العرض">
+      <button type="button" data-v="ins">شركة التأمين</button>
+      <button type="button" data-v="mam">ممشى</button>
+    </div>
+    <div class="vwrap" id="mam-side" hidden>
+    <div class="card stack">
+      <div class="ctl"><div class="row"><label for="s-mPol">الوثائق الفعّالة على ممشى</label><output id="o-mPol" for="s-mPol" class="num"></output></div>
+        <input type="range" id="s-mPol" data-k="mPol" min="5000" max="500000" step="5000"><small id="n-mPol"></small></div>
+      <div class="ctl"><div class="row"><label for="s-mFee">الرسم الشهري لكل وثيقة</label><output id="o-mFee" for="s-mFee" class="num"></output></div>
+        <input type="range" id="s-mFee" data-k="mFee" min="1" max="5" step="0.25"><small id="n-mFee"></small></div>
+    </div>
+    </div>
+    <div class="vwrap" id="ins-side">
+    <div class="card stack">
+      <div class="ctl"><div class="row"><label for="s-rate">السعر لكل كيلومتر</label><output id="o-rate" for="s-rate" class="num"></output></div>
+        <input type="range" id="s-rate" data-k="rate" min="0" max="8" step="0.1"><small id="perkm" class="num"></small></div>
+      <div class="ctl"><div class="row"><label for="s-base">الخطة الأساسية السنوية</label><output id="o-base" for="s-base" class="num"></output></div>
+        <input type="range" id="s-base" data-k="base" min="0" max="1500" step="10"></div>
+      <div class="ctl"><div class="row"><label for="s-ceiling">السقف السنوي</label><output id="o-ceiling" for="s-ceiling" class="num"></output></div>
+        <input type="range" id="s-ceiling" data-k="ceiling" min="100" max="300" step="5"></div>
+    </div>
+    <div class="card stack">
+      <div class="ctl"><span class="lab">من ينتقل من حمَلة الوثائق الحاليين</span>
+        <div class="seg" role="group" id="mode">
+          <button type="button" data-m="all">الجميع</button>
+          <button type="button" data-m="savers">كل الموفّرين</button>
+          <button type="button" data-m="share">بعض الموفّرين</button>
+        </div>
+        <small id="n-mode"></small></div>
+      <div class="ctl" id="c-share" hidden><div class="row"><label for="s-share">نسبة الموفّرين المنتقلين</label><output id="o-share" for="s-share" class="num"></output></div>
+        <input type="range" id="s-share" data-k="share" min="0" max="100" step="5"><small>نسبة من ينتقلون فعلًا من السائقين الذين سيدفعون أقل. الباقون يبقون على القسط الثابت. لا توجد بيانات؛ هذا افتراض.</small></div>
+      <div class="ctl"><div class="row"><label for="s-uninsured">مركبات غير مؤمَّنة تنضم</label><output id="o-uninsured" for="s-uninsured" class="num"></output></div>
+        <input type="range" id="s-uninsured" data-k="uninsured" min="0" max="5.7" step="0.1" aria-describedby="n-uninsured"><small id="n-uninsured">بين 2.5 و5.5 مليون مركبة بلا تأمين (نجم؛ الهيئة العامة للإحصاء مقارنةً بهيئة التأمين). كثير منها قليل الحركة. عدد من سينضم افتراض.</small></div>
+    </div>
+    <details class="card"><summary>الافتراضات</summary><div class="stack" id="assume"></div></details>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="vwrap" id="mam-main" hidden>
+    <div class="tiles">
+      <div class="card tile"><small>الإيراد السنوي</small><b class="num" id="q-rev"></b><span id="q-rev-s"></span></div>
+      <div class="card tile"><small>التكاليف السنوية</small><b class="num" id="q-cost"></b><span id="q-cost-s"></span></div>
+      <div class="card tile"><small>الربح السنوي</small><b class="num" id="q-profit"></b><span id="q-profit-s"></span></div>
+      <div class="card tile"><small>نقطة التعادل</small><b class="num" id="q-be"></b><span id="q-be-s"></span></div>
+    </div>
+    <div class="charts">
+      <section class="card chart wide">
+        <div><h2>إيراد ممشى وتكاليفها حسب عدد الوثائق</h2><p class="sub">بملايين الريالات في السنة. النقطة هي العدد المختار، والربح هو المسافة بين الخطين.</p></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>الإيراد</span><span><i style="background:var(--s2)"></i>التكاليف</span></div>
+        <div class="plot" id="chartM"></div>
+        <p class="note">الإيراد هو الرسم الشهري من شركة التأمين عن كل وثيقة فعّالة، والسائق لا يدفع لممشى شيئًا.</p>
+      </section>
+    </div>
+    </div>
+    <div class="vwrap" id="ins-main">
+    <div class="tiles">
+      <div class="card tile"><small>أقساط 2026</small><b class="num" id="k-total"></b><span id="k-total-s"></span></div>
+      <div class="card tile"><small>نسبة المطالبات</small><b class="num" id="k-lr"></b><span id="k-lr-s"></span></div>
+      <div class="card tile"><small>حمَلة الوثائق الذين سيدفعون أقل</small><b class="num" id="k-less"></b><span id="k-less-s"></span></div>
+      <div class="card tile"><small>السعر لكل كيلومتر</small><b class="num" id="k-km"></b><span id="k-km-s"></span></div>
+    </div>
+
+    <div class="charts">
+      <section class="card chart wide">
+        <div><h2>ما يدفعه السائق في السنة حسب المسافة</h2>
+          <p class="sub" id="a-sub"></p></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>بالكيلومتر</span><span><i style="background:var(--ref)"></i>القسط الثابت اليوم</span><span><i style="background:var(--s2)"></i>تكلفة المطالبات</span><span><i class="box" style="background:var(--strip)"></i>توزيع السائقين</span></div>
+        <div class="plot" id="chartA"></div>
+      </section>
+
+      <section class="card chart">
+        <div><h2>إجمالي الأقساط حسب سعر الكيلومتر</h2><p class="sub">بمليارات الريالات في 2026، حسب السعر بالهللة لكل كيلومتر. النقطة هي السعر المختار.</p></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>الجميع ينتقل</span><span><i style="background:var(--s3)"></i>كل الموفّرين ينتقلون</span><span><i style="background:var(--ref)"></i>السعر الثابت فقط</span></div>
+        <div class="plot" id="chartB"></div>
+      </section>
+
+      <section class="card chart">
+        <div><h2>نسبة المطالبات حسب سعر الكيلومتر</h2><p class="sub">المطالبات كنسبة من الأقساط، حسب السعر بالهللة لكل كيلومتر. الأقل أفضل لشركة التأمين.</p></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>الجميع ينتقل</span><span><i style="background:var(--s3)"></i>كل الموفّرين ينتقلون</span><span><i style="background:var(--ref)"></i>السعر الثابت فقط</span></div>
+        <div class="plot" id="chartC"></div>
+      </section>
+
+      <section class="card chart last">
+        <div><h2>من يدفع أقل ومن يدفع أكثر</h2><p class="sub">التغيّر في التكلفة السنوية عن اليوم، حسب المسافة.</p></div>
+        <div class="legend"><span><i class="box" style="background:var(--s1)"></i>يدفع أقل</span><span><i class="box" style="background:var(--neg)"></i>يدفع أكثر</span></div>
+        <div class="plot" id="chartD"></div>
+      </section>
+
+    </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  // Defaults follow published figures where they exist; each assumption carries its source in ASSUME below.
+  var DEF = {uninsured:0.3, price:950, rate:3.0, base:500, dist:25000, lossRatio:84, curve:0.5,
+             holders:8.4, ceiling:100, sd:14000, newDist:100, newLoad:0, mode:'all', share:50, view:'ins', mPol:100000, mFee:2};
+  var ASSUME = [
+    {k:'price', label:'متوسط سعر الوثيقة', min:400, max:2500, step:10, fmt:function(v){return n0(v)+' ر.س'},
+     src:'تقدير ممشى لتأمين ضد الغير. مقياس الرسم في تقرير هيئة التأمين من 600 إلى 1,100 ريال؛ والسعر الأوسط في مسح صحيفة الاقتصادية لعام 2024 هو 917 ريالًا؛ ثم ارتفعت الأسعار 16.6% حتى نهاية 2025.'},
+    {k:'dist', label:'متوسط المسافة السنوية', min:8000, max:35000, step:500, fmt:function(v){return n0(v)+' كم'},
+     src:'نحو 25,000 كم: مركز الملك عبدالله للدراسات والبحوث البترولية (كابسارك)، ودراسة شيلدون ودوا (25,750 كم).'},
+    {k:'sd', label:'الانحراف المعياري', min:2000, max:25000, step:500, fmt:function(v){return n0(v)+' كم'},
+     src:'غير مقيس في المملكة. ضُبط عند 55% من المتوسط، استنادًا إلى بيانات العدادات في الكويت والصين وبريطانيا والولايات المتحدة (45% إلى 70%). التوزيع غير متماثل: أغلب المركبات تقطع أقل من المتوسط.'},
+    {k:'lossRatio', label:'نسبة المطالبات إلى الأقساط اليوم', min:50, max:120, step:1, fmt:function(v){return v+'%'},
+     src:'84.0% نسبة المطالبات الإجمالية لتأمين المركبات في 2025، تقرير سوق التأمين من هيئة التأمين. تشمل كل تأمين المركبات لا ضد الغير وحده.'},
+    {k:'curve', label:'ارتفاع المطالبات مع المسافة', min:0.3, max:1, step:0.02, fmt:function(v){return v>=0.995 ? 'خطّي (1.0)' : 'أُس '+v.toFixed(2)},
+     src:'من 0.36 إلى 0.54 في دراسة فيريرا ومينيكل على نحو 3 ملايين مركبة-سنة في ماساتشوستس. القيمة 1.0 تعني خطًّا مستقيمًا.'},
+    {k:'holders', label:'حمَلة وثائق ضد الغير اليوم', min:6, max:14, step:0.1, fmt:function(v){return v.toFixed(1)+' مليون'},
+     src:'75% من 11.2 مليون مركبة مؤمَّنة في الربع الأول 2026، هيئة التأمين. أقساط تأمين المركبات كلها 15.59 مليار ريال في 2025؛ وهذه الحصة بسعر 950 ريالًا تساوي نحو 8 مليارات ريال.'},
+    {k:'newDist', label:'مسافة المركبات المنضمّة حديثًا', min:30, max:130, step:5, fmt:function(v){return v+'% من المتوسط'},
+     src:'لا توجد بيانات. ضُبط محايدًا: مثل متوسط السائق اليوم.'},
+    {k:'newLoad', label:'تسعير المركبات المنضمّة حديثًا', min:0, max:60, step:5, fmt:function(v){return v===0 ? 'مثل الجميع' : 'أعلى بـ '+v+'%'},
+     src:'لا توجد بيانات. ضُبط محايدًا: تُسعَّر مثل الجميع.'}
+  ];
+  var s = copy(DEF);
+  function copy(o){var r={};for(var k in o)r[k]=o[k];return r}
+  function merge(a,b){var r=copy(a);for(var k in b)r[k]=b[k];return r}
+  function $(id){return document.getElementById(id)}
+  function n0(v){return Math.round(v).toLocaleString('en-US')}
+  function sar(v){return n0(v)+' ر.س'}
+  function bn(v){return (v/1e9).toFixed(2)+' مليار ر.س'}
+  function pc(v){return Math.round(v*100)+'%'}
+  function sgn(v,d){return (v>=0?'+':'−')+Math.abs(v).toFixed(d)}
+
+  // ---------- model ----------
+  function spread(p){
+    var pts=[], tot=0, i, z, w;
+    // lopsided (lognormal) spread with the chosen average and standard deviation
+    var cv = p.dist>0 ? p.sd/p.dist : 0, sl = Math.sqrt(Math.log(1+cv*cv)), mu = Math.log(Math.max(1,p.dist)) - sl*sl/2;
+    for(i=-60;i<=60;i++){z=i/20; w=Math.exp(-z*z/2); pts.push({km:Math.exp(mu+sl*z), w:w}); tot+=w}
+    pts.forEach(function(q){q.w/=tot}); return pts;
+  }
+  function payer(p){
+    var annualBase = p.base, cap = p.ceiling>=300 ? Infinity : p.price*p.ceiling/100;
+    return function(km, factor){factor = factor||1; return Math.min(factor*(annualBase + p.rate/100*km), factor*cap)};
+  }
+  // Claims for one car: k x km^curve, with k set so today's policyholders average lossRatio x price.
+  function claimer(p){
+    var m = 0; spread(p).forEach(function(q){m += q.w*Math.pow(q.km, p.curve)});
+    var k = m>0 ? p.lossRatio/100*p.price/m : 0;
+    return function(km){return k*Math.pow(Math.max(0,km), p.curve)};
+  }
+  function model(p){
+    var pay = payer(p), cl = claimer(p), f = 1 + p.newLoad/100;
+    var avgExist=0, avgNew=0, avgClaims=0, avgNewClaims=0, moved=0, less=0;
+    spread(p).forEach(function(q){
+      var fuel = pay(q.km), saves = fuel < p.price, mv = p.mode==='all' ? 1 : !saves ? 0 : p.mode==='share' ? p.share/100 : 1;
+      avgExist += q.w*(mv*fuel + (1-mv)*p.price); moved += q.w*mv; if(saves) less += q.w;
+      avgClaims += q.w*cl(q.km);
+      var km2 = q.km*p.newDist/100;
+      avgNew += q.w*pay(km2,f); avgNewClaims += q.w*cl(km2)*f;
+    });
+    var Nn = p.holders*1e6, U = p.uninsured*1e6;
+    var fixedTotal = Nn*p.price, existTotal = Nn*avgExist, newTotal = U*avgNew, fuelTotal = existTotal+newTotal;
+    var slope = p.rate/100;
+    return {typical:pay(p.dist), moved:moved, less:less,
+            breakEven:p.dist>0 ? Math.max(0,(p.price-p.base)/p.dist*100) : 0,
+            breakKm:slope>0 ? (p.price-p.base)/slope : null,
+            fixedTotal:fixedTotal, existTotal:existTotal, newTotal:newTotal, fuelTotal:fuelTotal,
+            lrFixed:fixedTotal>0 ? Nn*avgClaims/fixedTotal : 0,
+            lrFuel:fuelTotal>0 ? (Nn*avgClaims+U*avgNewClaims)/fuelTotal : 0};
+  }
+  window.__model = model; window.__defaults = DEF;
+
+  // ---------- chart helpers ----------
+  function ticks(min, max, n){
+    var span = max-min, step = Math.pow(10, Math.floor(Math.log(span/n)/Math.LN10)), err = span/n/step;
+    if(err>=7.5) step*=10; else if(err>=3.5) step*=5; else if(err>=1.5) step*=2;
+    var out=[], v=Math.ceil(min/step)*step;
+    for(; v<=max+step*1e-6; v+=step) out.push(Math.round(v/step)*step);
+    return out;
+  }
+  function interp(pts, x){
+    if(x<=pts[0][0]) return pts[0][1];
+    for(var i=1;i<pts.length;i++) if(x<=pts[i][0]){var a=pts[i-1], b=pts[i]; return a[1]+(b[1]-a[1])*(x-a[0])/((b[0]-a[0])||1)}
+    return pts[pts.length-1][1];
+  }
+  function el(tag, attrs, text){
+    var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for(var k in attrs) e.setAttribute(k, attrs[k]);
+    if(text!==undefined) e.textContent = text;
+    return e;
+  }
+  function tipHtml(title, rows){
+    return '<b>'+title+'</b>'+rows.map(function(r){return '<div><span>'+(r.c?'<i style="background:'+r.c+'"></i>':'')+r.n+'</span><span class="num">'+r.v+'</span></div>'}).join('');
+  }
+  function placeTip(tip, host, x, y){
+    tip.style.opacity = 1;
+    var w = tip.offsetWidth, left = x+14; if(left+w > host.clientWidth) left = x-w-14;
+    tip.style.left = Math.max(0,left)+'px'; tip.style.top = Math.max(0,y)+'px';
+  }
+
+  // Line chart: one y-scale, 2px lines, end labels, crosshair tooltip. cfg.strip draws a distribution strip under the x-axis.
+  function lineChart(host, cfg){
+    var W = host.clientWidth || 600, H = cfg.h, m = {l:52, r:cfg.endLabels?118:14, t:12, b:30 + (cfg.strip?46:0)};
+    var pw = W-m.l-m.r, ph = H-m.t-m.b;
+    var sx = function(v){return m.l+(v-cfg.x[0])/(cfg.x[1]-cfg.x[0])*pw}, sy = function(v){return m.t+ph-(v-cfg.y[0])/(cfg.y[1]-cfg.y[0])*ph};
+    host.innerHTML = '';
+    var svg = el('svg', {width:W, height:H, viewBox:'0 0 '+W+' '+H, role:'img', 'aria-label':cfg.aria});
+    ticks(cfg.y[0], cfg.y[1], 5).forEach(function(v){
+      svg.appendChild(el('line', {x1:m.l, x2:m.l+pw, y1:sy(v), y2:sy(v), stroke:'var(--grid)', 'stroke-width':1}));
+      svg.appendChild(el('text', {x:m.l-8, y:sy(v)+4, 'text-anchor':'end'}, cfg.yFmt(v)));
+    });
+    ticks(cfg.x[0], cfg.x[1], Math.max(3, Math.round(pw/110))).forEach(function(v){
+      svg.appendChild(el('text', {x:sx(v), y:m.t+ph+18, 'text-anchor':'middle'}, cfg.xFmt(v)));
+    });
+    svg.appendChild(el('line', {x1:m.l, x2:m.l+pw, y1:m.t+ph, y2:m.t+ph, stroke:'var(--line)', 'stroke-width':1}));
+    if(cfg.strip){
+      var top = m.t+ph+26, hh = 38, mx = Math.max.apply(null, cfg.strip.map(function(q){return q[1]}));
+      var d = 'M'+sx(cfg.strip[0][0])+','+(top+hh)+cfg.strip.map(function(q){return 'L'+sx(q[0]).toFixed(1)+','+(top+hh-q[1]/mx*hh).toFixed(1)}).join('')+'L'+sx(cfg.strip[cfg.strip.length-1][0])+','+(top+hh)+'Z';
+      svg.appendChild(el('path', {d:d, fill:'var(--strip)'}));
+    }
+    (cfg.vlines||[]).forEach(function(v){
+      if(v.x<cfg.x[0] || v.x>cfg.x[1]) return;
+      svg.appendChild(el('line', {x1:sx(v.x), x2:sx(v.x), y1:m.t, y2:m.t+ph, stroke:'var(--ink)', 'stroke-width':1, opacity:.45}));
+      var right = sx(v.x) < m.l+pw-150 || (sx(v.x)-m.l) < (m.l+pw-sx(v.x));
+      svg.appendChild(el('text', {x:sx(v.x)+(right?6:-6), y:m.t+11, 'text-anchor':right?'start':'end', 'class':'lbl'}, v.label));
+    });
+    cfg.series.forEach(function(sr){
+      var d = sr.pts.map(function(q,i){return (i?'L':'M')+sx(q[0]).toFixed(1)+','+sy(Math.max(cfg.y[0],Math.min(cfg.y[1],q[1]))).toFixed(1)}).join('');
+      svg.appendChild(el('path', {d:d, fill:'none', stroke:sr.color, 'stroke-width':2, 'stroke-linejoin':'round', 'stroke-linecap':'round'}));
+    });
+    if(cfg.endLabels){
+      var labs = cfg.series.map(function(sr){var last = sr.pts[sr.pts.length-1]; return {y:sy(Math.max(cfg.y[0],Math.min(cfg.y[1],last[1]))), t:sr.name, c:sr.color}}).sort(function(a,b){return a.y-b.y});
+      for(var i=1;i<labs.length;i++) if(labs[i].y-labs[i-1].y<15) labs[i].y = labs[i-1].y+15;
+      labs.forEach(function(l){
+        svg.appendChild(el('circle', {cx:m.l+pw, cy:l.y, r:4, fill:l.c, stroke:'var(--card)', 'stroke-width':2}));
+        svg.appendChild(el('text', {x:m.l+pw+9, y:l.y+4, 'class':'lbl'}, l.t));
+      });
+    }
+    (cfg.dots||[]).forEach(function(dt){
+      svg.appendChild(el('circle', {cx:sx(dt.x), cy:sy(dt.y), r:5, fill:dt.color, stroke:'var(--card)', 'stroke-width':2}));
+    });
+    var cross = el('line', {y1:m.t, y2:m.t+ph, stroke:'var(--muted)', 'stroke-width':1, opacity:0}); svg.appendChild(cross);
+    var hdots = cfg.series.map(function(sr){var c = el('circle', {r:4, fill:sr.color, stroke:'var(--card)', 'stroke-width':2, opacity:0}); svg.appendChild(c); return c});
+    var hit = el('rect', {x:m.l, y:m.t, width:pw, height:ph, fill:'transparent'}); svg.appendChild(hit);
+    host.appendChild(svg);
+    var tip = document.createElement('div'); tip.className = 'tip'; host.appendChild(tip);
+    function move(e){
+      var r = svg.getBoundingClientRect(), px = Math.max(m.l, Math.min(m.l+pw, e.clientX-r.left));
+      var xv = cfg.x[0]+(px-m.l)/pw*(cfg.x[1]-cfg.x[0]);
+      if(cfg.snap) xv = Math.round(xv/cfg.snap)*cfg.snap;
+      var X = sx(xv); cross.setAttribute('x1',X); cross.setAttribute('x2',X); cross.setAttribute('opacity',.6);
+      var rows = cfg.series.map(function(sr,i){
+        var yv = interp(sr.pts, xv); hdots[i].setAttribute('cx',X); hdots[i].setAttribute('cy',sy(Math.max(cfg.y[0],Math.min(cfg.y[1],yv)))); hdots[i].setAttribute('opacity',1);
+        return {c:sr.color, n:sr.name, v:cfg.tipFmt(yv)};
+      });
+      if(cfg.extra) rows = rows.concat(cfg.extra(xv));
+      tip.innerHTML = tipHtml(cfg.tipTitle(xv), rows); placeTip(tip, host, X, m.t+6);
+    }
+    function leave(){cross.setAttribute('opacity',0); hdots.forEach(function(c){c.setAttribute('opacity',0)}); tip.style.opacity = 0}
+    hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move); hit.addEventListener('pointerleave', leave);
+  }
+
+  // Diverging columns around zero, one per distance band, with a per-bar tooltip.
+  function barChart(host, cfg){
+    var W = host.clientWidth || 600, H = cfg.h, m = {l:52, r:10, t:12, b:44}, pw = W-m.l-m.r, ph = H-m.t-m.b;
+    var ext = Math.max(50, Math.max.apply(null, cfg.bars.map(function(b){return Math.abs(b.v)})))*1.12;
+    var sy = function(v){return m.t+ph/2 - v/ext*(ph/2)}, bw = pw/cfg.bars.length, w = Math.min(24, bw-6);
+    host.innerHTML = '';
+    var svg = el('svg', {width:W, height:H, viewBox:'0 0 '+W+' '+H, role:'img', 'aria-label':cfg.aria});
+    ticks(-ext, ext, 4).forEach(function(v){
+      svg.appendChild(el('line', {x1:m.l, x2:m.l+pw, y1:sy(v), y2:sy(v), stroke:v===0?'var(--line)':'var(--grid)', 'stroke-width':1}));
+      svg.appendChild(el('text', {x:m.l-8, y:sy(v)+4, 'text-anchor':'end'}, (v>0?'+':v<0?'−':'')+n0(Math.abs(v))));
+    });
+    host.appendChild(svg);
+    var tip = document.createElement('div'); tip.className = 'tip'; host.appendChild(tip);
+    cfg.bars.forEach(function(b,i){
+      var cx = m.l+bw*i+bw/2, y0 = sy(0), y1 = sy(b.v), top = Math.min(y0,y1), hgt = Math.max(1, Math.abs(y1-y0)), r = Math.min(4, hgt);
+      var x0 = cx-w/2, x1 = cx+w/2, d = b.v<0
+        ? 'M'+x0+','+y0+'V'+(y1-r)+'Q'+x0+','+y1+' '+(x0+r)+','+y1+'H'+(x1-r)+'Q'+x1+','+y1+' '+x1+','+(y1-r)+'V'+y0+'Z'
+        : 'M'+x0+','+y0+'V'+(y1+r)+'Q'+x0+','+y1+' '+(x0+r)+','+y1+'H'+(x1-r)+'Q'+x1+','+y1+' '+x1+','+(y1+r)+'V'+y0+'Z';
+      if(Math.abs(b.v)>=0.5) svg.appendChild(el('path', {d:d, fill:b.v<0?'var(--s1)':'var(--neg)'}));
+      svg.appendChild(el('text', {x:cx, y:m.t+ph+16, 'text-anchor':'middle'}, b.label));
+      svg.appendChild(el('text', {x:cx, y:m.t+ph+31, 'text-anchor':'middle'}, pc(b.share)));
+      var hit = el('rect', {x:m.l+bw*i, y:m.t, width:bw, height:ph, fill:'transparent'});
+      hit.addEventListener('pointermove', function(){tip.innerHTML = tipHtml(b.title, b.rows); placeTip(tip, host, cx, m.t+6)});
+      hit.addEventListener('pointerleave', function(){tip.style.opacity = 0});
+      svg.appendChild(hit);
+    });
+    svg.appendChild(el('text', {x:m.l, y:H-1, 'text-anchor':'start'}, 'من (ألف كم سنويًا) · نسبة السائقين'));
+  }
+
+  // ---------- render ----------
+  function buildAssume(){
+    $('assume').innerHTML = ASSUME.map(function(c){
+      return '<div class="ctl"><div class="row"><label for="s-'+c.k+'">'+c.label+'</label><output id="o-'+c.k+'" for="s-'+c.k+'" class="num"></output></div>'+
+        '<input type="range" id="s-'+c.k+'" data-k="'+c.k+'" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'" aria-describedby="n-'+c.k+'"><small id="n-'+c.k+'">'+c.src+'</small></div>';
+    }).join('');
+  }
+  // ---------- Mamsha's own economics (estimates from the business plan) ----------
+  var M_VAR = 6;
+  function mFixed(n){return n<=50000 ? 300000 : n<=150000 ? 800000 : 1800000}
+  function mRev(n){return n*s.mFee*12}
+  function mCost(n){return n*M_VAR + mFixed(n)}
+  function mil(v){return (v/1e6).toFixed(2)+' مليون ر.س'}
+  function renderMam(){
+    var n = s.mPol, rev = mRev(n), cost = mCost(n), profit = rev-cost, be = null, i;
+    for(i=1000;i<=500000;i+=1000){ if(mRev(i)-mCost(i)>=0){be=i;break} }
+    $('s-mPol').value = n; $('o-mPol').textContent = n0(n)+' وثيقة';
+    $('n-mPol').textContent = 'تساوي '+(n/2e6*100).toFixed(1)+'% من مليوني سائق قليل القيادة، و'+(n/(s.holders*1e6)*100).toFixed(1)+'% من وثائق ضد الغير.';
+    $('s-mFee').value = s.mFee; $('o-mFee').textContent = s.mFee.toFixed(2)+' ر.س';
+    $('n-mFee').textContent = n0(s.mFee*12)+' ر.س في السنة، أي نحو '+(s.mFee*12/s.price*100).toFixed(1)+'% من متوسط قسط الوثيقة ('+n0(s.price)+' ر.س).';
+    $('q-rev').textContent = mil(rev); $('q-rev-s').textContent = n0(n)+' وثيقة × '+n0(s.mFee*12)+' ر.س';
+    $('q-cost').textContent = mil(cost); $('q-cost-s').textContent = 'ثابتة '+mil(mFixed(n))+' + '+M_VAR+' ر.س لكل وثيقة';
+    $('q-profit').textContent = '\u200e'+(profit<0?'−':'')+(Math.abs(profit)/1e6).toFixed(2)+'\u200e مليون ر.س';
+    $('q-profit-s').textContent = profit>=0 ? 'هامش '+Math.round(profit/rev*100)+'% من الإيراد' : 'خسارة عند هذا العدد';
+    $('q-be').textContent = be===null ? 'لا يتحقق' : n0(be)+' وثيقة';
+    $('q-be-s').textContent = be===null ? 'الرسم أقل من تكلفة الوثيقة' : 'بتشغيل مقتصد، أي '+(be/2e6*100).toFixed(1)+'% من السائقين قليلي القيادة';
+    var xs=[], k; for(k=0;k<=500000;k+=2500) xs.push(k);
+    var rv = xs.map(function(x){return [x, mRev(x)/1e6]}), cs = xs.map(function(x){return [x, mCost(Math.max(1,x))/1e6]});
+    var ymax = Math.max(1, Math.ceil(Math.max(mRev(500000), mCost(500000))/1e6));
+    lineChart($('chartM'), {h:380, x:[0,500000], y:[0,ymax], snap:5000, endLabels:true, aria:'إيراد ممشى وتكاليفها حسب عدد الوثائق',
+      series:[{name:'الإيراد', color:'var(--s1)', pts:rv}, {name:'التكاليف', color:'var(--s2)', pts:cs}],
+      dots:[{x:n, y:rev/1e6, color:'var(--s1)'}],
+      vlines: be===null ? [] : [{x:be, label:'التعادل عند '+n0(be)+' وثيقة'}],
+      xFmt:function(v){return v===0 ? '0' : n0(v/1000)+' ألف'}, yFmt:function(v){return n0(v)},
+      tipFmt:function(v){return v.toFixed(2)+' مليون ر.س'}, tipTitle:function(x){return n0(x)+' وثيقة'},
+      extra:function(x){var pr = (mRev(x)-mCost(Math.max(1,x)))/1e6; return [{n:'الربح', v:'\u200e'+(pr<0?'−':'+')+Math.abs(pr).toFixed(2)+'\u200e مليون ر.س'}]}});
+  }
+
+  function render(){
+    var isMam = s.view==='mam';
+    $('mam-side').hidden = !isMam; $('mam-main').hidden = !isMam; $('ins-side').hidden = isMam; $('ins-main').hidden = isMam;
+    Array.prototype.forEach.call($('view').querySelectorAll('button'), function(b){b.setAttribute('aria-pressed', b.getAttribute('data-v')===s.view)});
+    if(isMam){renderMam(); return}
+    var m = model(s), pay = payer(s), cl = claimer(s), perKm = s.rate/100;
+    // controls
+    ['rate','base','ceiling','uninsured'].forEach(function(k){$('s-'+k).value = s[k]});
+    $('o-rate').textContent = s.rate.toFixed(1)+' هللة';
+    $('perkm').textContent = (perKm*1000).toFixed(2)+' ر.س لشحن 1,000 كم';
+    $('o-base').textContent = n0(s.base)+' ر.س سنويًا';
+    $('o-ceiling').textContent = s.ceiling>=300 ? 'بلا سقف' : s.ceiling<=100 ? 'لا يتجاوز سعر اليوم' : s.ceiling+'% من سعر الوثيقة';
+    $('o-uninsured').textContent = s.uninsured.toFixed(1)+' مليون';
+    ASSUME.forEach(function(c){$('s-'+c.k).value = s[c.k]; $('o-'+c.k).textContent = c.fmt(s[c.k])});
+    Array.prototype.forEach.call($('mode').querySelectorAll('button'), function(b){b.setAttribute('aria-pressed', b.getAttribute('data-m')===s.mode)});
+    $('c-share').hidden = s.mode!=='share'; $('s-share').value = s.share; $('o-share').textContent = s.share+'%';
+    $('n-mode').textContent = s.mode==='all' ? 'كل حمَلة الوثائق ينتقلون إلى التسعير بالكيلومتر.' : s.mode==='savers' ? 'كل من سيدفع أقل ينتقل، والباقون يبقون على القسط الثابت.' : 'جزء ممن سيدفعون أقل ينتقل، والباقون يبقون على القسط الثابت.';
+
+    // tiles
+    var diff = m.fuelTotal-m.fixedTotal;
+    $('k-total').textContent = bn(m.fuelTotal);
+    $('k-total-s').textContent = (diff>=0?'أعلى بـ ':'أقل بـ ')+Math.abs(diff/m.fixedTotal*100).toFixed(1)+'% من '+bn(m.fixedTotal)+' بالسعر الثابت';
+    $('k-lr').textContent = pc(m.lrFuel);
+    $('k-lr-s').textContent = (m.lrFuel>=m.lrFixed?'أعلى بـ ':'أقل بـ ')+Math.abs((m.lrFuel-m.lrFixed)*100).toFixed(1)+' نقطة من '+pc(m.lrFixed)+' بالسعر الثابت';
+    $('k-less').textContent = pc(m.less);
+    $('k-less-s').textContent = s.mode==='all' ? 'الـ '+pc(1-m.less)+' الباقون '+(s.ceiling<=100 ? 'يدفعون سعر اليوم نفسه' : 'يدفعون أكثر') : s.mode==='savers' ? 'الـ '+pc(1-m.less)+' الباقون يبقون على القسط الثابت' : pc(m.moved)+' من كل حمَلة الوثائق ينتقلون';
+    $('k-km').textContent = (perKm*100).toFixed(1)+' هللة';
+    $('k-km-s').textContent = 'السائق المتوسط يدفع '+sar(m.typical)+' سنويًا';
+
+    // chart A: one driver by distance
+    var xmax = Math.max(40000, Math.ceil((s.dist+3*s.sd)/5000)*5000), kms=[], i;
+    for(i=0;i<=120;i++) kms.push(xmax*i/120);
+    var sa = [
+      {name:'بالكيلومتر', color:'var(--s1)', pts:kms.map(function(k){return [k,pay(k)]})},
+      {name:'السعر الثابت اليوم', color:'var(--ref)', pts:kms.map(function(k){return [k,s.price]})},
+      {name:'تكلفة المطالبات', color:'var(--s2)', pts:kms.map(function(k){return [k,cl(k)]})}
+    ];
+    var ymaxA = Math.max(s.price, pay(xmax), cl(xmax))*1.08;
+    var cvS = s.sd/s.dist, slS = Math.sqrt(Math.log(1+cvS*cvS)), muS = Math.log(s.dist) - slS*slS/2, modeS = Math.exp(muS - slS*slS);
+    function dens(k){if(k<=0) return 0; var z=(Math.log(k)-muS)/slS; return Math.exp(-z*z/2)/k}
+    var strip = kms.map(function(k){return [k, dens(k)/dens(modeS)]});
+    var vl = (m.breakKm!==null && m.breakKm>0 && m.breakKm<xmax) ? [{x:m.breakKm, label:'سعر اليوم نفسه عند '+n0(Math.round(m.breakKm/100)*100)+' كم'}] : [];
+    $('a-sub').textContent = (m.breakKm!==null && m.breakKm>0)
+      ? 'من يقطع أقل من '+n0(Math.round(m.breakKm/100)*100)+' كم سنويًا يدفع أقل من اليوم. حيث يعلو الخط البرتقالي خط السعر، يكلّف السائق أكثر مما يدفع.'
+      : 'حيث يعلو الخط البرتقالي خط السعر، يكلّف السائق أكثر مما يدفع.';
+    lineChart($('chartA'), {h:380, x:[0,xmax], y:[0,ymaxA], series:sa, strip:strip, vlines:vl, endLabels:true, snap:500,
+      aria:'التكلفة السنوية حسب المسافة للتسعير بالكيلومتر والقسط الثابت وتكلفة المطالبات',
+      xFmt:function(v){return n0(v)+(v===0?' كم':'')}, yFmt:function(v){return n0(v)}, tipFmt:function(v){return sar(v)},
+      tipTitle:function(x){return n0(x)+' كم سنويًا'},
+      extra:function(x){return [{n:'الهامش، بالكيلومتر', v:'\u200e'+(pay(x)-cl(x)>=0?'+':'−')+n0(Math.abs(pay(x)-cl(x)))+'\u200e ر.س'},
+                                {n:'الهامش، السعر الثابت', v:'\u200e'+(s.price-cl(x)>=0?'+':'−')+n0(Math.abs(s.price-cl(x)))+'\u200e ر.س'}]}});
+    var rowsA = [5000,10000,15000,20000,25000,30000,35000,40000].filter(function(k){return k<=xmax});
+
+    // charts B and C: sweep the rate
+    var rates=[], all=[], sav=[], lrA=[], lrS=[], r;
+    for(i=0;i<=50;i++){
+      r = i*0.16; rates.push(r);
+      var ma = model(merge(s,{rate:r, mode:'all'})), ms = model(merge(s,{rate:r, mode:'savers'}));
+      all.push([r, ma.fuelTotal/1e9]); sav.push([r, ms.fuelTotal/1e9]); lrA.push([r, ma.lrFuel*100]); lrS.push([r, ms.lrFuel*100]);
+    }
+    var fixedBn = m.fixedTotal/1e9, cur = Math.min(8, s.rate);
+    var yB = [Math.floor(Math.min(fixedBn, all[0][1], sav[0][1])*0.95), Math.ceil(Math.max(fixedBn, all[50][1], sav[50][1])*1.03)];
+    lineChart($('chartB'), {h:300, x:[0,8], y:yB, snap:0.1, aria:'إجمالي الأقساط حسب سعر الكيلومتر',
+      series:[{name:'الجميع ينتقل', color:'var(--s1)', pts:all}, {name:'كل الموفّرين', color:'var(--s3)', pts:sav}, {name:'السعر الثابت', color:'var(--ref)', pts:[[0,fixedBn],[8,fixedBn]]}],
+      dots:[{x:cur, y:s.mode==='share' ? m.fuelTotal/1e9 : interp(s.mode==='all'?all:sav, cur), color:s.mode==='all'?'var(--s1)':'var(--s3)'}],
+      vlines:[{x:cur, label:s.rate.toFixed(1)+' هللة'}],
+      xFmt:function(v){return v.toFixed(0)}, yFmt:function(v){return n0(v)}, tipFmt:function(v){return v.toFixed(2)+' مليار ر.س'}, tipTitle:function(x){return x.toFixed(1)+' هللة لكل كم'}});
+    var lrF = m.lrFixed*100, loC = Math.min(lrF, lrA[50][1], lrS[50][1]), hiC = Math.min(160, Math.max(lrF, lrA[0][1], lrS[0][1]));
+    lineChart($('chartC'), {h:300, x:[0,8], y:[Math.floor(loC/10)*10-10, Math.ceil(hiC/10)*10+10], snap:0.1, aria:'نسبة المطالبات حسب سعر الكيلومتر',
+      series:[{name:'الجميع ينتقل', color:'var(--s1)', pts:lrA}, {name:'كل الموفّرين', color:'var(--s3)', pts:lrS}, {name:'السعر الثابت', color:'var(--ref)', pts:[[0,lrF],[8,lrF]]}],
+      dots:[{x:cur, y:s.mode==='share' ? m.lrFuel*100 : interp(s.mode==='all'?lrA:lrS, cur), color:s.mode==='all'?'var(--s1)':'var(--s3)'}],
+      vlines:[{x:cur, label:s.rate.toFixed(1)+' هللة'}],
+      xFmt:function(v){return v.toFixed(0)}, yFmt:function(v){return n0(v)+'%'}, tipFmt:function(v){return v.toFixed(0)+'%'}, tipTitle:function(x){return x.toFixed(1)+' هللة لكل كم'}});
+    var pick = [1.5,2,2.5,3,3.5,4,5];
+
+    // chart D: winners and losers by distance band
+    var edges=[0,5,10,15,20,25,30,35], bands = edges.map(function(e,i){return {lo:e*1000, hi:i<edges.length-1?edges[i+1]*1000:Infinity, label:i<edges.length-1?String(e):e+'+', name:i<edges.length-1?'من '+e+' إلى '+edges[i+1]:e+' فأكثر', w:0, ch:0, km:0}});
+    spread(s).forEach(function(q){
+      for(var j=0;j<bands.length;j++) if(q.km>=bands[j].lo && q.km<bands[j].hi){
+        var fuel = pay(q.km), mv = s.mode==='all' ? 1 : fuel>=s.price ? 0 : s.mode==='share' ? s.share/100 : 1;
+        bands[j].w += q.w; bands[j].ch += q.w*mv*(fuel-s.price); bands[j].km += q.w*q.km; break;
+      }
+    });
+    barChart($('chartD'), {h:300, aria:'التغيّر في التكلفة السنوية حسب شريحة المسافة',
+      bars:bands.map(function(b){
+        var v = b.w>0 ? b.ch/b.w : 0;
+        return {label:b.label, share:b.w, v:v, title:b.name+' ألف كم سنويًا',
+                rows:[{n:'نسبة السائقين', v:pc(b.w)}, {n:'التغيّر عن اليوم', v:'\u200e'+(v>=0?'+':'−')+n0(Math.abs(v))+'\u200e ر.س'}, {n:'يدفع', v:sar(s.price+v)}]};
+      })});
+  }
+
+  document.addEventListener('input', function(e){
+    var k = e.target.getAttribute && e.target.getAttribute('data-k'); if(!k) return;
+    s[k] = +e.target.value; render();
+  });
+  $('view').addEventListener('click', function(e){var b=e.target.closest('button'); if(!b) return; s.view=b.getAttribute('data-v'); render()});
+  $('mode').addEventListener('click', function(e){var b=e.target.closest('button'); if(!b) return; s.mode=b.getAttribute('data-m'); render()});
+  var rt; window.addEventListener('resize', function(){clearTimeout(rt); rt = setTimeout(render, 120)});
+
+  buildAssume(); render();
+})();
+</script>
+</body>
+</html>
